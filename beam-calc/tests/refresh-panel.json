@@ -1,0 +1,11 @@
+{
+  "entry": "refresh-panel",
+  "design": "sample-structure.sc",
+  "description": "Refresh the Structural & CG Inspector panel from an existing multi-body design.",
+  "params": {},
+  "expect": {
+    "model": {
+      "body_count": 2
+    }
+  }
+}

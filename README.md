@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Hainlein4711/solidcraft-beam-calc/actions/workflows/release.yml/badge.svg)](https://github.com/Hainlein4711/solidcraft-beam-calc/actions/workflows/release.yml)
 
-Analytical structural calculation and stability plugin for [SolidCraft](https://github.com/Hainlein/Solidcraft). Requires SolidCraft 0.70.0 or newer. Computes bending stress, deflection, safety factors, center-of-mass tip stability, and equivalent wall thickness while generating parametric structural beams and ribbed gusset brackets.
+Analytical structural calculation and stability plugin for [SolidCraft](https://github.com/Hainlein/Solidcraft). Requires SolidCraft 0.79.0 or newer. Computes bending stress, deflection, safety factors, center-of-mass tip stability, and equivalent wall thickness while generating parametric structural beams and ribbed gusset brackets.
 
 ![Structural Beam & Stability Calc](images/workshop-card.png)
 

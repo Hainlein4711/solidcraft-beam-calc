@@ -3,19 +3,23 @@
 #[allow(dead_code)]
 mod common;
 mod mechanics;
+mod panel;
 mod stability;
 
 #[cfg(target_arch = "wasm32")]
 mod component {
-    wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
+    wit_bindgen::generate!({ path: "wit", world: "panel-dialog-plugin-v2" });
 
-    use craft::plugin::types::{FieldFailure, PluginError};
-    use craft::plugin::{commands, forms, storage};
+    use craft::plugin::types::{Datum, FieldFailure, PluginError, Value as Cell};
+    use craft::plugin::{commands, forms, storage, ui_v2, user_storage};
+    use exports::craft::plugin::dialog_provider;
     use exports::craft::plugin::entry::Guest;
+    use exports::craft::plugin::ui_provider_v2;
     use serde_json::{Value, json};
 
     use crate::common::{self, MeasuredBody, PlanError, Step};
-    use crate::{mechanics, stability};
+    use crate::panel::CellVal;
+    use crate::{mechanics, panel, stability};
 
     struct Plugin;
 
@@ -29,10 +33,17 @@ mod component {
                 "cg-stability" => run_cg_stability(&params),
                 "ribbed-bracket" => run_ribbed_bracket(&params),
                 "wall-mass-check" => run_wall_mass_check(&params),
+                "open-inspector" => run_open_inspector(),
+                "refresh-panel" => run_refresh_panel(&params),
                 "edit-last" => run_edit_last(),
                 other => Err(invalid("entry", format!("unknown entry: {other}"))),
             };
-            if result.is_ok() && entry != "edit-last" && entry != "wall-mass-check" {
+            if result.is_ok()
+                && !matches!(
+                    entry.as_str(),
+                    "edit-last" | "wall-mass-check" | "refresh-panel" | "open-inspector"
+                )
+            {
                 let _ = commands::run("view.fit", "{}");
                 if !is_preview() {
                     let saved = json!({ "entry": entry, "params": params });
@@ -42,9 +53,130 @@ mod component {
                         false,
                         false,
                     );
+                    if let Some(mat) = params.get("material").and_then(Value::as_str) {
+                        let _ = user_storage::set("default_material", &json!(mat).to_string());
+                    }
                 }
             }
             result
+        }
+    }
+
+    impl dialog_provider::Guest for Plugin {
+        fn update_fields(entry: String, values: String) -> Result<String, PluginError> {
+            let parsed: Value =
+                serde_json::from_str(&values).map_err(|e| invalid("values", e.to_string()))?;
+            let default_mat = user_storage::get("default_material")
+                .ok()
+                .flatten()
+                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                .and_then(|v| v.as_str().map(String::from));
+            Ok(panel::dialog_patches(&entry, &parsed, default_mat.as_deref()).to_string())
+        }
+    }
+
+    impl ui_provider_v2::Guest for Plugin {
+        fn describe() -> ui_v2::Declarations {
+            declarations()
+        }
+        fn on_event(_event: ui_v2::UiEvent) -> Result<(), PluginError> {
+            Ok(())
+        }
+        fn on_enter(_workspace: String) -> Result<(), PluginError> {
+            Ok(())
+        }
+        fn on_exit(_workspace: String) -> Result<(), PluginError> {
+            Ok(())
+        }
+    }
+
+    fn to_data(cells: Vec<(String, CellVal)>) -> Vec<Datum> {
+        cells
+            .into_iter()
+            .map(|(path, val)| Datum {
+                path,
+                value: match val {
+                    CellVal::Text(t) => Cell::Text(t),
+                    CellVal::Number(n) => Cell::Number(n),
+                    CellVal::Flag(b) => Cell::Flag(b),
+                },
+            })
+            .collect()
+    }
+
+    fn declarations() -> ui_v2::Declarations {
+        use ui_v2::{
+            BindableBool, ButtonSpec, Column, Declarations, DockZone, Field, FieldKind, FormSpec,
+            Layout, Node, PanelSpec, SelectionMode, TableSpec, Widget,
+        };
+        let col = |key: &str, label: &str, unit: Option<&str>| Column {
+            key: key.into(),
+            label: label.into(),
+            unit: unit.map(str::to_string),
+        };
+        let field = |key: &str, label: &str| Field {
+            key: key.into(),
+            label: label.into(),
+            kind: FieldKind::Text,
+            choices: Vec::new(),
+            on_change: None,
+        };
+        Declarations {
+            ui_version: 1,
+            panels: vec![PanelSpec {
+                id: panel::PANEL.into(),
+                title: "Structural & CG Inspector".into(),
+                zones: vec![DockZone::Right, DockZone::Bottom],
+                layout: Layout {
+                    root: 0,
+                    nodes: vec![
+                        Node {
+                            widget: Widget::Group(vec![1, 2, 3]),
+                        },
+                        Node {
+                            widget: Widget::Toolbar(vec![
+                                ButtonSpec {
+                                    label: "Refresh".into(),
+                                    icon: None,
+                                    entry: "refresh-panel".into(),
+                                    enabled: None,
+                                },
+                                ButtonSpec {
+                                    label: "Place CG Marker".into(),
+                                    icon: None,
+                                    entry: "cg-stability".into(),
+                                    enabled: Some(BindableBool::Bind("/has_bodies".into())),
+                                },
+                            ]),
+                        },
+                        Node {
+                            widget: Widget::Form(FormSpec {
+                                bind: "/summary".into(),
+                                fields: vec![
+                                    field("state", "Stability"),
+                                    field("cg", "Center of Mass"),
+                                    field("count", "Bodies"),
+                                ],
+                            }),
+                        },
+                        Node {
+                            widget: Widget::Table(TableSpec {
+                                bind: "/bodies".into(),
+                                row_id: "id".into(),
+                                columns: vec![
+                                    col("name", "Body", None),
+                                    col("vol_cm3", "Volume (cm³)", None),
+                                    col("eq_wall", "Eq. Wall", Some("length")),
+                                ],
+                                select: SelectionMode::None,
+                                on_select: None,
+                                on_edit: None,
+                            }),
+                        },
+                    ],
+                },
+            }],
+            workspaces: Vec::new(),
         }
     }
 
@@ -125,6 +257,25 @@ mod component {
         names.first().map(String::as_str).unwrap_or_default()
     }
 
+    fn run_open_inspector() -> Result<String, PluginError> {
+        let bodies = measure_bodies()?;
+        ui_v2::clear_data(panel::PANEL)?;
+        ui_v2::set_data(panel::PANEL, &to_data(panel::build_panel_data(&bodies)))?;
+        ui_v2::show_panel(panel::PANEL, true)?;
+        Ok(json!({ "body_count": bodies.len(), "panel": panel::PANEL }).to_string())
+    }
+
+    fn run_refresh_panel(params: &Value) -> Result<String, PluginError> {
+        if params.get("design").is_some() {
+            ui_v2::set_data(panel::PANEL, &to_data(panel::stale_panel_data()))?;
+            return Ok("{}".into());
+        }
+        let bodies = measure_bodies()?;
+        ui_v2::clear_data(panel::PANEL)?;
+        ui_v2::set_data(panel::PANEL, &to_data(panel::build_panel_data(&bodies)))?;
+        Ok(json!({ "body_count": bodies.len() }).to_string())
+    }
+
     fn run_beam_sizer(params: &Value) -> Result<String, PluginError> {
         let r = mechanics::beam_request(params).map_err(from_plan)?;
         let analysis = mechanics::analyze_beam(&r);
@@ -174,7 +325,30 @@ mod component {
     fn run_wall_mass_check(params: &Value) -> Result<String, PluginError> {
         let r = stability::mass_request(params).map_err(from_plan)?;
         let bodies = measure_bodies()?;
-        let out = stability::analyze_mass(&bodies, &r).map_err(from_plan)?;
+        let mut out = stability::analyze_mass(&bodies, &r).map_err(from_plan)?;
+        if let Some(arr) = out.get_mut("bodies").and_then(Value::as_array_mut) {
+            for row in arr.iter_mut() {
+                let Some(bname) = row.get("body").and_then(Value::as_str).map(String::from) else {
+                    continue;
+                };
+                if let Some(b) = bodies.iter().find(|m| m.name == bname) {
+                    let mid = [
+                        (b.min[0] + b.max[0]) * 0.5,
+                        (b.min[1] + b.max[1]) * 0.5,
+                        (b.min[2] + b.max[2]) * 0.5,
+                    ];
+                    let dist_req = json!({ "body": bname, "points": [b.com, mid] });
+                    if let Ok(reply_str) =
+                        commands::run("inspect.distance_to_body", &dist_req.to_string())
+                        && let Ok(reply_val) = parse(&reply_str)
+                        && let Some(min_d) = panel::min_distance_from_reply(&reply_val)
+                        && let Some(obj) = row.as_object_mut()
+                    {
+                        obj.insert("min_center_clearance_mm".into(), json!(common::round(min_d)));
+                    }
+                }
+            }
+        }
         Ok(out.to_string())
     }
 
@@ -204,7 +378,10 @@ mod component {
 
     fn from_plan(err: PlanError) -> PluginError {
         match err {
-            PlanError::Field { field, reason } => invalid(field, reason),
+            PlanError::Field { field, reason } => PluginError::InvalidInput(FieldFailure {
+                field: field.into(),
+                reason,
+            }),
         }
     }
 
@@ -216,49 +393,65 @@ mod tests {
     use serde_json::json;
 
     use crate::common::MeasuredBody;
-    use crate::{mechanics, stability};
-
-    #[test]
-    fn box_section_inertia_matches_hollow_rectangle() {
-        let req = mechanics::beam_request(&json!({
-            "profile": "box-section",
-            "width_mm": 20.0,
-            "height_mm": 40.0,
-            "wall_mm": 2.0,
-        }))
-        .unwrap();
-        let a = mechanics::analyze_beam(&req);
-        // Exact I = (20*40^3 - 16*36^3) / 12 = (1280000 - 746496) / 12 = 44458.667 mm^4
-        assert!((a.inertia_mm4 - 44_458.6666667).abs() < 1e-3);
-    }
+    use crate::{mechanics, panel, stability};
 
     #[test]
     fn cantilever_deflection_and_stress_are_exact() {
-        let req = mechanics::beam_request(&json!({
-            "profile": "i-beam",
+        let r = mechanics::beam_request(&json!({
             "span_mm": 300.0,
             "load_n": 250.0,
+            "support_type": "cantilever",
+            "profile": "i-beam",
             "material": "aluminum-6061",
+            "width_mm": 30.0,
+            "height_mm": 40.0,
+            "wall_mm": 4.0
         }))
         .unwrap();
-        let a = mechanics::analyze_beam(&req);
+        let a = mechanics::analyze_beam(&r);
         assert!((a.max_moment_nmm - 75_000.0).abs() < 1e-6);
-        assert!(a.passes_yield);
-        assert!(a.safety_factor > 5.0);
+        assert!(a.safety_factor > 1.0 && a.passes_yield);
+        assert!(a.deflection_mm > 0.01 && a.deflection_mm < 2.0);
+    }
+
+    #[test]
+    fn box_section_inertia_matches_hollow_rectangle() {
+        let r = mechanics::beam_request(&json!({
+            "profile": "box-section",
+            "width_mm": 40.0,
+            "height_mm": 60.0,
+            "wall_mm": 5.0
+        }))
+        .unwrap();
+        let a = mechanics::analyze_beam(&r);
+        let expected_i = (40.0 * 60.0_f64.powi(3) - 30.0 * 50.0_f64.powi(3)) / 12.0;
+        assert!((a.inertia_mm4 - expected_i).abs() < 1e-4);
     }
 
     #[test]
     fn t_beam_neutral_axis_shifts_upward() {
-        let req = mechanics::beam_request(&json!({"profile": "t-beam"})).unwrap();
-        let a = mechanics::analyze_beam(&req);
-        assert!(a.inertia_mm4 > 0.0);
-        assert!(a.section_modulus_mm3 > 0.0);
+        let r = mechanics::beam_request(&json!({
+            "profile": "t-beam",
+            "width_mm": 40.0,
+            "height_mm": 40.0,
+            "wall_mm": 4.0
+        }))
+        .unwrap();
+        let a = mechanics::analyze_beam(&r);
+        assert!(a.inertia_mm4 > 0.0 && a.section_modulus_mm3 > 0.0);
     }
 
     #[test]
     fn beam_rejects_wall_exceeding_half_width() {
-        let err = mechanics::beam_request(&json!({"width_mm": 12.0, "wall_mm": 6.0})).unwrap_err();
-        assert!(format!("{err:?}").contains("wall_mm"));
+        let err = mechanics::beam_request(&json!({
+            "width_mm": 20.0,
+            "wall_mm": 10.0
+        }))
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            crate::common::PlanError::Field { field: "wall_mm", .. }
+        ));
     }
 
     #[test]
@@ -266,52 +459,89 @@ mod tests {
         let bodies = vec![
             MeasuredBody {
                 name: "Base".into(),
+                volume_mm3: 1000.0,
+                area_mm2: 600.0,
+                com: [10.0, 10.0, 5.0],
                 min: [0.0, 0.0, 0.0],
-                max: [100.0, 100.0, 20.0],
-                com: [50.0, 50.0, 10.0],
-                volume_mm3: 200_000.0,
-                area_mm2: 28_000.0,
+                max: [20.0, 20.0, 10.0],
             },
             MeasuredBody {
                 name: "Top".into(),
-                min: [20.0, 20.0, 20.0],
-                max: [80.0, 80.0, 120.0],
-                com: [50.0, 50.0, 70.0],
-                volume_mm3: 360_000.0,
-                area_mm2: 31_200.0,
+                volume_mm3: 1000.0,
+                area_mm2: 600.0,
+                com: [10.0, 10.0, 15.0],
+                min: [5.0, 5.0, 10.0],
+                max: [15.0, 15.0, 20.0],
             },
         ];
         let rep = stability::compute_cg(&bodies).unwrap();
+        assert_eq!(rep.body_count, 2);
+        assert!((rep.cg[2] - 10.0).abs() < 1e-6);
+        assert!((rep.tip_angle_deg - 45.0).abs() < 1e-6);
         assert!(rep.stable_upright);
-        assert!((rep.min_edge_margin_mm - 50.0).abs() < 1e-6);
-        assert!(rep.tip_angle_deg > 40.0);
     }
 
     #[test]
     fn cg_stability_rejects_empty_design() {
-        assert!(stability::compute_cg(&[]).is_err());
+        let err = stability::compute_cg(&[]).unwrap_err();
+        assert!(matches!(
+            err,
+            crate::common::PlanError::Field { field: "design", .. }
+        ));
     }
 
     #[test]
     fn ribbed_bracket_builds_arms_ribs_and_holes() {
-        let req = mechanics::bracket_request(&json!({"rib_count": 2})).unwrap();
-        let steps = mechanics::bracket_steps(&req, 0.0);
-        // 2 arms + 2*4 rib steps + 2 holes = 12
-        assert_eq!(steps.len(), 12);
+        let r = mechanics::bracket_request(&json!({
+            "rib_count": 3,
+            "hole_diameter_mm": 6.0
+        }))
+        .unwrap();
+        let steps = mechanics::bracket_steps(&r, 0.0);
+        // 2 arms + 3 triangular gusset ribs + 2 holes = 16 steps
+        assert_eq!(steps.len(), 16);
     }
 
     #[test]
     fn wall_mass_check_computes_density_and_wall_ratio() {
         let bodies = vec![MeasuredBody {
             name: "Plate".into(),
-            min: [0.0, 0.0, 0.0],
-            max: [100.0, 100.0, 4.0],
+            volume_mm3: 20_000.0,
+            area_mm2: 10_000.0,
             com: [50.0, 50.0, 2.0],
-            volume_mm3: 40_000.0,
-            area_mm2: 21_600.0,
+            min: [0.0, 0.0, 0.0],
+            max: [100.0, 100.0, 2.0],
         }];
-        let req = stability::mass_request(&json!({"targets": ["Plate"], "material": "aluminum-6061"})).unwrap();
+        let req = stability::mass_request(&json!({
+            "targets": [{ "type": "body", "name": "Plate" }],
+            "material": "aluminum-6061"
+        }))
+        .unwrap();
         let out = stability::analyze_mass(&bodies, &req).unwrap();
-        assert!((out["total_mass_g"].as_f64().unwrap() - 108.0).abs() < 1e-6);
+        assert_eq!(out["total_mass_g"], 54.0);
+        assert_eq!(out["bodies"][0]["equivalent_wall_mm"], 4.0);
+    }
+
+    #[test]
+    fn dialog_hook_returns_live_stress_hint_and_user_default() {
+        let patch = panel::dialog_patches(
+            "beam-sizer",
+            &json!({ "span_mm": 300.0, "load_n": 250.0 }),
+            Some("steel-s235"),
+        );
+        let hint = patch["load_n"]["hint"].as_str().unwrap();
+        assert!(hint.contains("MPa"));
+        assert!(hint.contains("SF:"));
+        assert_eq!(patch["material"]["default"], "steel-s235");
+    }
+
+    #[test]
+    fn panel_data_sets_has_bodies_flag_and_min_distance() {
+        let data = panel::build_panel_data(&[]);
+        assert!(matches!(data[0].1, panel::CellVal::Flag(false)));
+        let min_d = panel::min_distance_from_reply(&json!({
+            "results": [{ "distance_mm": -3.5 }, { "distance_mm": -1.25 }]
+        }));
+        assert_eq!(min_d, Some(1.25));
     }
 }

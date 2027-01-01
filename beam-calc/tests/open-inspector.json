@@ -1,0 +1,11 @@
+{
+  "entry": "open-inspector",
+  "design": "sample-structure.sc",
+  "description": "Open and populate the docked Structural & CG Inspector panel.",
+  "params": {},
+  "expect": {
+    "model": {
+      "body_count": 2
+    }
+  }
+}

@@ -1,13 +1,17 @@
 {
   "id": "beam-calc",
   "name": "Structural Beam & Stability Calc",
-  "version": "0.1.0",
-  "min_host_version": "0.70.0",
-  "description": "Engineering stress, deflection, safety factor, center-of-mass stability, and mass-estimation analysis with parametric structural beam and ribbed bracket generation.",
+  "version": "0.2.0",
+  "min_host_version": "0.79.0",
+  "description": "Engineering stress, deflection, safety factor, center-of-mass stability, and mass-estimation analysis with live dialog feedback, docked inspector panel, and parametric structural beam and ribbed bracket generation.",
   "capabilities": [
     "commands@0.2",
     "forms@0.1",
-    "storage@0.1"
+    "storage@0.1",
+    "user-storage@0.1",
+    "dialog@0.1",
+    "ui@0.1",
+    "design@0.1"
   ],
   "runtime": {
     "module": "beam-calc.wasm",
@@ -20,9 +24,76 @@
       "sketch.finish",
       "solid.extrude",
       "inspect.measure",
+      "inspect.distance_to_body",
       "view.fit",
       "plugin.preview"
     ],
+    "listeners": [
+      {
+        "entry": "refresh-panel",
+        "on": ["design.changed"]
+      }
+    ],
+    "ui": {
+      "ui_version": 1,
+      "panels": [
+        {
+          "id": "structural-inspector",
+          "title": "Structural & CG Inspector",
+          "zones": ["right", "bottom"],
+          "initially_visible": false,
+          "default_height": 260,
+          "layout": {
+            "root": 0,
+            "nodes": [
+              { "widget": { "group": [1, 2, 3] } },
+              {
+                "widget": {
+                  "toolbar": [
+                    { "label": "Refresh", "icon": null, "entry": "refresh-panel" },
+                    {
+                      "label": "Place CG Marker",
+                      "icon": null,
+                      "entry": "cg-stability",
+                      "enabled": { "bind": "/has_bodies" }
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/summary",
+                    "fields": [
+                      { "key": "state", "label": "Stability", "kind": "text", "choices": [], "on_change": null },
+                      { "key": "cg", "label": "Center of Mass", "kind": "text", "choices": [], "on_change": null },
+                      { "key": "count", "label": "Bodies", "kind": "text", "choices": [], "on_change": null }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/bodies",
+                    "row_id": "id",
+                    "columns": [
+                      { "key": "name", "label": "Body", "unit": null },
+                      { "key": "vol_cm3", "label": "Volume (cm³)", "unit": null },
+                      { "key": "eq_wall", "label": "Eq. Wall", "unit": "length" }
+                    ],
+                    "select": "none",
+                    "on_select": null,
+                    "on_edit": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "workspaces": []
+    },
     "ribbon_groups": [
       {
         "label": "Analysis",
@@ -32,6 +103,7 @@
           "cg-stability",
           "ribbed-bracket",
           "wall-mass-check",
+          "open-inspector",
           "edit-last"
         ]
       }
@@ -40,6 +112,7 @@
       {
         "name": "beam-sizer",
         "effect": "edit",
+        "dialog_hook": true,
         "input_schema": {
           "type": "object",
           "title": "Beam Stress & Deflection Sizer",
@@ -147,6 +220,7 @@
       {
         "name": "ribbed-bracket",
         "effect": "edit",
+        "dialog_hook": true,
         "input_schema": {
           "type": "object",
           "title": "Ribbed Structural Bracket",
@@ -253,6 +327,25 @@
               "x-solidcraft-section": "Material"
             }
           }
+        }
+      },
+      {
+        "name": "open-inspector",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "title": "Structural & CG Inspector",
+          "x-solidcraft-icon": "icons/cg-stability.svg",
+          "properties": {}
+        }
+      },
+      {
+        "name": "refresh-panel",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "title": "Refresh Inspector",
+          "properties": {}
         }
       },
       {
