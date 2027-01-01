@@ -1,7 +1,7 @@
 {
   "id": "beam-calc",
   "name": "Structural Beam & Stability Calc",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "min_host_version": "0.79.0",
   "description": "Engineering stress, deflection, safety factor, center-of-mass stability, and mass-estimation analysis with live dialog feedback, docked inspector panel, and parametric structural beam and ribbed bracket generation.",
   "capabilities": [
@@ -13,6 +13,9 @@
     "ui@0.1",
     "design@0.1"
   ],
+  "updates": {
+    "github": "Hainlein4711/solidcraft-beam-calc"
+  },
   "runtime": {
     "module": "beam-calc.wasm",
     "data_format": 1,
@@ -31,7 +34,9 @@
     "listeners": [
       {
         "entry": "refresh-panel",
-        "on": ["design.changed"]
+        "on": [
+          "design.changed"
+        ]
       }
     ],
     "ui": {
@@ -40,22 +45,39 @@
         {
           "id": "structural-inspector",
           "title": "Structural & CG Inspector",
-          "zones": ["right", "bottom"],
+          "zones": [
+            "right",
+            "bottom"
+          ],
           "initially_visible": false,
           "default_height": 260,
           "layout": {
             "root": 0,
             "nodes": [
-              { "widget": { "group": [1, 2, 3] } },
+              {
+                "widget": {
+                  "group": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              },
               {
                 "widget": {
                   "toolbar": [
-                    { "label": "Refresh", "icon": null, "entry": "refresh-panel" },
+                    {
+                      "label": "Refresh",
+                      "icon": null,
+                      "entry": "refresh-panel"
+                    },
                     {
                       "label": "Place CG Marker",
                       "icon": null,
                       "entry": "cg-stability",
-                      "enabled": { "bind": "/has_bodies" }
+                      "enabled": {
+                        "bind": "/has_bodies"
+                      }
                     }
                   ]
                 }
@@ -65,9 +87,27 @@
                   "form": {
                     "bind": "/summary",
                     "fields": [
-                      { "key": "state", "label": "Stability", "kind": "text", "choices": [], "on_change": null },
-                      { "key": "cg", "label": "Center of Mass", "kind": "text", "choices": [], "on_change": null },
-                      { "key": "count", "label": "Bodies", "kind": "text", "choices": [], "on_change": null }
+                      {
+                        "key": "state",
+                        "label": "Stability",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": null
+                      },
+                      {
+                        "key": "cg",
+                        "label": "Center of Mass",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": null
+                      },
+                      {
+                        "key": "count",
+                        "label": "Bodies",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": null
+                      }
                     ]
                   }
                 }
@@ -78,9 +118,21 @@
                     "bind": "/bodies",
                     "row_id": "id",
                     "columns": [
-                      { "key": "name", "label": "Body", "unit": null },
-                      { "key": "vol_cm3", "label": "Volume (cm³)", "unit": null },
-                      { "key": "eq_wall", "label": "Eq. Wall", "unit": "length" }
+                      {
+                        "key": "name",
+                        "label": "Body",
+                        "unit": null
+                      },
+                      {
+                        "key": "vol_cm3",
+                        "label": "Volume (cm³)",
+                        "unit": null
+                      },
+                      {
+                        "key": "eq_wall",
+                        "label": "Eq. Wall",
+                        "unit": "length"
+                      }
                     ],
                     "select": "none",
                     "on_select": null,
@@ -127,7 +179,8 @@
               "default": 300.0,
               "minimum": 50.0,
               "maximum": 2000.0,
-              "x-solidcraft-section": "Load Case"
+              "x-solidcraft-section": "Load Case",
+              "x-solidcraft-help": "https://github.com/Hainlein4711/solidcraft-beam-calc#readme"
             },
             "load_n": {
               "type": "number",
@@ -141,21 +194,35 @@
             "support_type": {
               "type": "string",
               "title": "Support condition",
-              "enum": ["cantilever", "simply-supported"],
+              "enum": [
+                "cantilever",
+                "simply-supported"
+              ],
               "default": "cantilever",
               "x-solidcraft-section": "Load Case"
             },
             "profile": {
               "type": "string",
               "title": "Cross-section profile",
-              "enum": ["i-beam", "box-section", "u-channel", "t-beam"],
+              "enum": [
+                "i-beam",
+                "box-section",
+                "u-channel",
+                "t-beam"
+              ],
               "default": "i-beam",
               "x-solidcraft-section": "Section"
             },
             "material": {
               "type": "string",
               "title": "Material",
-              "enum": ["pla", "petg", "aluminum-6061", "steel-s235", "oak"],
+              "enum": [
+                "pla",
+                "petg",
+                "aluminum-6061",
+                "steel-s235",
+                "oak"
+              ],
               "default": "aluminum-6061",
               "x-solidcraft-section": "Section"
             },
@@ -186,7 +253,8 @@
               "maximum": 25.0,
               "x-solidcraft-section": "Dimensions"
             }
-          }
+          },
+          "x-solidcraft-submit-label": "Create Beam Stress & Deflection Sizer"
         }
       },
       {
@@ -206,7 +274,8 @@
               "default": 10.0,
               "minimum": 4.0,
               "maximum": 30.0,
-              "x-solidcraft-section": "Display"
+              "x-solidcraft-section": "Display",
+              "x-solidcraft-help": "https://github.com/Hainlein4711/solidcraft-beam-calc#readme"
             },
             "add_marker": {
               "type": "boolean",
@@ -214,7 +283,8 @@
               "default": true,
               "x-solidcraft-section": "Display"
             }
-          }
+          },
+          "x-solidcraft-submit-label": "Create Center of Mass & Tip Stability"
         }
       },
       {
@@ -235,7 +305,8 @@
               "default": 80.0,
               "minimum": 30.0,
               "maximum": 250.0,
-              "x-solidcraft-section": "Geometry"
+              "x-solidcraft-section": "Geometry",
+              "x-solidcraft-help": "https://github.com/Hainlein4711/solidcraft-beam-calc#readme"
             },
             "height_mm": {
               "type": "number",
@@ -276,7 +347,12 @@
             "material": {
               "type": "string",
               "title": "Material",
-              "enum": ["pla", "petg", "aluminum-6061", "steel-s235"],
+              "enum": [
+                "pla",
+                "petg",
+                "aluminum-6061",
+                "steel-s235"
+              ],
               "default": "petg",
               "x-solidcraft-section": "Load Case"
             },
@@ -297,7 +373,8 @@
               "maximum": 14.0,
               "x-solidcraft-section": "Reinforcement"
             }
-          }
+          },
+          "x-solidcraft-submit-label": "Create Ribbed Structural Bracket"
         }
       },
       {
@@ -317,16 +394,24 @@
                 "type": "string"
               },
               "x-solidcraft-selection": "body",
-              "x-solidcraft-section": "Selection"
+              "x-solidcraft-section": "Selection",
+              "x-solidcraft-help": "https://github.com/Hainlein4711/solidcraft-beam-calc#readme"
             },
             "material": {
               "type": "string",
               "title": "Material",
-              "enum": ["pla", "petg", "aluminum-6061", "steel-s235", "oak"],
+              "enum": [
+                "pla",
+                "petg",
+                "aluminum-6061",
+                "steel-s235",
+                "oak"
+              ],
               "default": "aluminum-6061",
               "x-solidcraft-section": "Material"
             }
-          }
+          },
+          "x-solidcraft-submit-label": "Mass & Equivalent Wall Check"
         }
       },
       {
@@ -336,7 +421,8 @@
           "type": "object",
           "title": "Structural & CG Inspector",
           "x-solidcraft-icon": "icons/cg-stability.svg",
-          "properties": {}
+          "properties": {},
+          "x-solidcraft-submit-label": "Structural & CG Inspector"
         }
       },
       {
@@ -345,7 +431,8 @@
         "input_schema": {
           "type": "object",
           "title": "Refresh Inspector",
-          "properties": {}
+          "properties": {},
+          "x-solidcraft-submit-label": "Refresh Inspector"
         }
       },
       {
@@ -355,7 +442,8 @@
           "type": "object",
           "title": "Edit Last Analysis",
           "x-solidcraft-icon": "icons/edit-last.svg",
-          "properties": {}
+          "properties": {},
+          "x-solidcraft-submit-label": "Edit Last Analysis"
         }
       }
     ]

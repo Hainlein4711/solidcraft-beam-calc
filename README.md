@@ -14,6 +14,13 @@ Analytical structural calculation and stability plugin for [SolidCraft](https://
 - **Mass & Equivalent Wall Check** (`wall-mass-check`) — Evaluates volume, surface area, mass, equivalent wall thickness (`2 * V / A`), and bounding-box fill ratio for selected bodies.
 - **Edit Last Analysis** (`edit-last`) — Reopens the previous calculation dialog with its saved parameters.
 
+
+## Works well with
+
+- [Tolerance Stack & ISO Fit Lab](https://workshop.solidcraft.io/plugin/hainlein/tolerance-fit)
+- [Brackets](https://workshop.solidcraft.io/plugin/hainlein/brackets)
+- [Extrusion Kit](https://workshop.solidcraft.io/plugin/hainlein/extrusion-kit)
+
 ## License
 
 Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
