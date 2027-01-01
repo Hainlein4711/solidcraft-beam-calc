@@ -1,7 +1,7 @@
 {
   "id": "beam-calc",
   "name": "Structural Beam & Stability Calc",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "min_host_version": "0.79.0",
   "description": "Engineering stress, deflection, safety factor, center-of-mass stability, and mass-estimation analysis with live dialog feedback, docked inspector panel, and parametric structural beam and ribbed bracket generation.",
   "capabilities": [
@@ -125,7 +125,7 @@
                       },
                       {
                         "key": "vol_cm3",
-                        "label": "Volume (cm³)",
+                        "label": "Volume (cm\u00b3)",
                         "unit": null
                       },
                       {
@@ -194,37 +194,81 @@
             "support_type": {
               "type": "string",
               "title": "Support condition",
-              "enum": [
-                "cantilever",
-                "simply-supported"
-              ],
               "default": "cantilever",
-              "x-solidcraft-section": "Load Case"
+              "x-solidcraft-section": "Load Case",
+              "oneOf": [
+                {
+                  "const": "cantilever",
+                  "title": "Cantilever (Fixed-Free)",
+                  "x-solidcraft-image": "choices/support-cantilever.png"
+                },
+                {
+                  "const": "simply-supported",
+                  "title": "Simply Supported (End-Pinned)",
+                  "x-solidcraft-image": "choices/support-simply-supported.png"
+                }
+              ]
             },
             "profile": {
               "type": "string",
               "title": "Cross-section profile",
-              "enum": [
-                "i-beam",
-                "box-section",
-                "u-channel",
-                "t-beam"
-              ],
               "default": "i-beam",
-              "x-solidcraft-section": "Section"
+              "x-solidcraft-section": "Section",
+              "oneOf": [
+                {
+                  "const": "i-beam",
+                  "title": "I-Beam (Wide Flange)",
+                  "x-solidcraft-image": "choices/profile-i-beam.png"
+                },
+                {
+                  "const": "box-section",
+                  "title": "Box Section (Hollow)",
+                  "x-solidcraft-image": "choices/profile-box-section.png"
+                },
+                {
+                  "const": "u-channel",
+                  "title": "U-Channel",
+                  "x-solidcraft-image": "choices/profile-u-channel.png"
+                },
+                {
+                  "const": "t-beam",
+                  "title": "T-Beam",
+                  "x-solidcraft-image": "choices/profile-t-beam.png"
+                }
+              ]
             },
             "material": {
               "type": "string",
               "title": "Material",
-              "enum": [
-                "pla",
-                "petg",
-                "aluminum-6061",
-                "steel-s235",
-                "oak"
-              ],
               "default": "aluminum-6061",
-              "x-solidcraft-section": "Section"
+              "x-solidcraft-section": "Section",
+              "oneOf": [
+                {
+                  "const": "pla",
+                  "title": "PLA (2.6 GPa)",
+                  "x-solidcraft-swatch": "swatches/pla.png"
+                },
+                {
+                  "const": "petg",
+                  "title": "PETG (2.1 GPa)",
+                  "x-solidcraft-swatch": "swatches/petg.png"
+                },
+                {
+                  "const": "aluminum-6061",
+                  "title": "Aluminum 6061 (68.9 GPa)",
+                  "x-solidcraft-swatch": "swatches/aluminum-6061.png"
+                },
+                {
+                  "const": "steel-s235",
+                  "title": "Steel S235 (210 GPa)",
+                  "x-solidcraft-swatch": "swatches/steel-s235.png"
+                },
+                {
+                  "const": "oak",
+                  "title": "Oak Hardwood (12 GPa)",
+                  "x-solidcraft-swatch": "swatches/oak.png"
+                }
+              ]
             },
             "width_mm": {
               "type": "number",
@@ -347,14 +391,30 @@
             "material": {
               "type": "string",
               "title": "Material",
-              "enum": [
-                "pla",
-                "petg",
-                "aluminum-6061",
-                "steel-s235"
-              ],
               "default": "petg",
-              "x-solidcraft-section": "Load Case"
+              "x-solidcraft-section": "Load Case",
+              "oneOf": [
+                {
+                  "const": "pla",
+                  "title": "PLA (2.6 GPa)",
+                  "x-solidcraft-swatch": "swatches/pla.png"
+                },
+                {
+                  "const": "petg",
+                  "title": "PETG (2.1 GPa)",
+                  "x-solidcraft-swatch": "swatches/petg.png"
+                },
+                {
+                  "const": "aluminum-6061",
+                  "title": "Aluminum 6061 (68.9 GPa)",
+                  "x-solidcraft-swatch": "swatches/aluminum-6061.png"
+                },
+                {
+                  "const": "steel-s235",
+                  "title": "Steel S235 (210 GPa)",
+                  "x-solidcraft-swatch": "swatches/steel-s235.png"
+                }
+              ]
             },
             "rib_count": {
               "type": "integer",
@@ -400,15 +460,35 @@
             "material": {
               "type": "string",
               "title": "Material",
-              "enum": [
-                "pla",
-                "petg",
-                "aluminum-6061",
-                "steel-s235",
-                "oak"
-              ],
               "default": "aluminum-6061",
-              "x-solidcraft-section": "Material"
+              "x-solidcraft-section": "Material",
+              "oneOf": [
+                {
+                  "const": "pla",
+                  "title": "PLA (2.6 GPa)",
+                  "x-solidcraft-swatch": "swatches/pla.png"
+                },
+                {
+                  "const": "petg",
+                  "title": "PETG (2.1 GPa)",
+                  "x-solidcraft-swatch": "swatches/petg.png"
+                },
+                {
+                  "const": "aluminum-6061",
+                  "title": "Aluminum 6061 (68.9 GPa)",
+                  "x-solidcraft-swatch": "swatches/aluminum-6061.png"
+                },
+                {
+                  "const": "steel-s235",
+                  "title": "Steel S235 (210 GPa)",
+                  "x-solidcraft-swatch": "swatches/steel-s235.png"
+                },
+                {
+                  "const": "oak",
+                  "title": "Oak Hardwood (12 GPa)",
+                  "x-solidcraft-swatch": "swatches/oak.png"
+                }
+              ]
             }
           },
           "x-solidcraft-submit-label": "Mass & Equivalent Wall Check"
