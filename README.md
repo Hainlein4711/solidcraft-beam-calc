@@ -6,6 +6,12 @@ Analytical structural calculation and stability plugin for [SolidCraft](https://
 
 ![Structural Beam & Stability Calc](images/workshop-card.png)
 
+## Demo
+
+![Beam & Stress Analyzer Demo](images/demo.gif)
+
+[Watch Full HD Demo (MP4)](images/demo.mp4)
+
 ## Tools
 
 - **Beam Stress & Deflection Sizer** (`beam-sizer`) — Computes second moment of area, section modulus, peak bending stress, tip/midspan deflection, yield safety factor, and mass for `i-beam`, `box-section`, `u-channel`, and `t-beam` profiles under `cantilever` or `simply-supported` loading, and creates the 3D beam solid.
