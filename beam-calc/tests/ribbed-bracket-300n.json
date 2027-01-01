@@ -1,0 +1,26 @@
+{
+  "entry": "ribbed-bracket",
+  "description": "Generate a PETG L-bracket with two triangular gusset ribs and mounting holes.",
+  "params": {
+    "arm_length_mm": 80.0,
+    "height_mm": 80.0,
+    "width_mm": 45.0,
+    "thickness_mm": 6.0,
+    "load_n": 300.0,
+    "material": "petg",
+    "rib_count": 2,
+    "hole_diameter_mm": 5.5
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "closed": true,
+          "bbox": { "min": [0, 0, 0], "max": [80, 45, 80] }
+        }
+      ]
+    },
+    "tolerance": 0.5
+  }
+}

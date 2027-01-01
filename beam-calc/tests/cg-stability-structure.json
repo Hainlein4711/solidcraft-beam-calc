@@ -1,0 +1,15 @@
+{
+  "entry": "cg-stability",
+  "design": "sample-structure.sc",
+  "description": "Compute volume-weighted center of mass and tip stability for a two-body structure and place a 3D CG marker.",
+  "params": {
+    "marker_size_mm": 10.0,
+    "add_marker": true
+  },
+  "expect": {
+    "model": {
+      "body_count": 3
+    },
+    "tolerance": 0.5
+  }
+}

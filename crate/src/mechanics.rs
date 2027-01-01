@@ -1,0 +1,465 @@
+use serde_json::{Value, json};
+
+use crate::common::{
+    NO_BODY, OVERRUN, PlanError, SKETCH_CREATE, Step, block_step, choice, cylinder_step, field,
+    integer, number, round,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MaterialProps {
+    pub e_mpa: f64,
+    pub yield_mpa: f64,
+    pub density_g_cm3: f64,
+}
+
+pub fn material_props(name: &str) -> MaterialProps {
+    match name {
+        "pla" => MaterialProps {
+            e_mpa: 3200.0,
+            yield_mpa: 45.0,
+            density_g_cm3: 1.24,
+        },
+        "petg" => MaterialProps {
+            e_mpa: 2100.0,
+            yield_mpa: 40.0,
+            density_g_cm3: 1.27,
+        },
+        "steel-s235" => MaterialProps {
+            e_mpa: 210_000.0,
+            yield_mpa: 235.0,
+            density_g_cm3: 7.85,
+        },
+        "oak" => MaterialProps {
+            e_mpa: 11_000.0,
+            yield_mpa: 45.0,
+            density_g_cm3: 0.72,
+        },
+        _ => MaterialProps {
+            e_mpa: 69_000.0,
+            yield_mpa: 240.0,
+            density_g_cm3: 2.70,
+        },
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BeamRequest {
+    pub span_mm: f64,
+    pub load_n: f64,
+    pub support_type: String,
+    pub profile: String,
+    pub material: String,
+    pub width_mm: f64,
+    pub height_mm: f64,
+    pub wall_mm: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BeamAnalysis {
+    pub area_mm2: f64,
+    pub inertia_mm4: f64,
+    pub section_modulus_mm3: f64,
+    pub max_moment_nmm: f64,
+    pub max_stress_mpa: f64,
+    pub yield_stress_mpa: f64,
+    pub safety_factor: f64,
+    pub deflection_mm: f64,
+    pub mass_g: f64,
+    pub passes_yield: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BracketRequest {
+    pub arm_length_mm: f64,
+    pub height_mm: f64,
+    pub width_mm: f64,
+    pub thickness_mm: f64,
+    pub load_n: f64,
+    pub material: String,
+    pub rib_count: u32,
+    pub hole_diameter_mm: f64,
+}
+
+pub fn beam_request(params: &Value) -> Result<BeamRequest, PlanError> {
+    let span_mm = number(params, "span_mm", 300.0, (50.0, 2000.0))?;
+    let load_n = number(params, "load_n", 250.0, (5.0, 50_000.0))?;
+    let support_type = choice(
+        params,
+        "support_type",
+        "cantilever",
+        &["cantilever", "simply-supported"],
+    )?;
+    let profile = choice(
+        params,
+        "profile",
+        "i-beam",
+        &["i-beam", "box-section", "u-channel", "t-beam"],
+    )?;
+    let material = choice(
+        params,
+        "material",
+        "aluminum-6061",
+        &["pla", "petg", "aluminum-6061", "steel-s235", "oak"],
+    )?;
+    let width_mm = number(params, "width_mm", 30.0, (10.0, 200.0))?;
+    let height_mm = number(params, "height_mm", 40.0, (10.0, 300.0))?;
+    let wall_mm = number(params, "wall_mm", 4.0, (1.5, 25.0))?;
+
+    if 2.0 * wall_mm >= width_mm {
+        return Err(field(
+            "wall_mm",
+            "wall thickness exceeds half the section width",
+        ));
+    }
+    if 2.0 * wall_mm >= height_mm {
+        return Err(field(
+            "wall_mm",
+            "wall thickness exceeds half the section height",
+        ));
+    }
+
+    Ok(BeamRequest {
+        span_mm,
+        load_n,
+        support_type,
+        profile,
+        material,
+        width_mm,
+        height_mm,
+        wall_mm,
+    })
+}
+
+fn rect_i(b: f64, h: f64) -> f64 {
+    b * h * h * h / 12.0
+}
+
+pub fn analyze_beam(r: &BeamRequest) -> BeamAnalysis {
+    let b = r.width_mm;
+    let h = r.height_mm;
+    let t = r.wall_mm;
+
+    // Decompose into axis-aligned rectangles (w_i, h_i, y_center_i)
+    let rects: Vec<(f64, f64, f64)> = match r.profile.as_str() {
+        "box-section" => vec![
+            (b, t, t * 0.5),
+            (b, t, h - t * 0.5),
+            (t, h - 2.0 * t, h * 0.5),
+            (t, h - 2.0 * t, h * 0.5),
+        ],
+        "u-channel" => vec![
+            (b, t, t * 0.5),
+            (t, h - t, t + (h - t) * 0.5),
+            (t, h - t, t + (h - t) * 0.5),
+        ],
+        "t-beam" => vec![
+            (b, t, h - t * 0.5),
+            (t, h - t, (h - t) * 0.5),
+        ],
+        _ => vec![
+            // i-beam
+            (b, t, t * 0.5),
+            (b, t, h - t * 0.5),
+            (t, h - 2.0 * t, h * 0.5),
+        ],
+    };
+
+    let area: f64 = rects.iter().map(|(wi, hi, _)| wi * hi).sum();
+    let y_c: f64 = rects.iter().map(|(wi, hi, yi)| wi * hi * yi).sum::<f64>() / area;
+    let inertia: f64 = rects
+        .iter()
+        .map(|(wi, hi, yi)| rect_i(*wi, *hi) + (*wi * *hi) * (*yi - y_c).powi(2))
+        .sum();
+    let c_max = y_c.max(h - y_c);
+    let w_el = inertia / c_max;
+
+    let max_m = if r.support_type == "simply-supported" {
+        r.load_n * r.span_mm / 4.0
+    } else {
+        r.load_n * r.span_mm
+    };
+    let sigma = max_m / w_el;
+
+    let mat = material_props(&r.material);
+    let defl = if r.support_type == "simply-supported" {
+        (r.load_n * r.span_mm.powi(3)) / (48.0 * mat.e_mpa * inertia)
+    } else {
+        (r.load_n * r.span_mm.powi(3)) / (3.0 * mat.e_mpa * inertia)
+    };
+    let sf = mat.yield_mpa / sigma.max(1e-9);
+    let mass_g = (area * r.span_mm) / 1000.0 * mat.density_g_cm3;
+
+    BeamAnalysis {
+        area_mm2: area,
+        inertia_mm4: inertia,
+        section_modulus_mm3: w_el,
+        max_moment_nmm: max_m,
+        max_stress_mpa: sigma,
+        yield_stress_mpa: mat.yield_mpa,
+        safety_factor: sf,
+        deflection_mm: defl,
+        mass_g,
+        passes_yield: sigma <= mat.yield_mpa,
+    }
+}
+
+pub fn beam_steps(r: &BeamRequest, x0: f64) -> Vec<Step> {
+    let b = r.width_mm;
+    let h = r.height_mm;
+    let t = r.wall_mm;
+    let l = r.span_mm;
+
+    match r.profile.as_str() {
+        "box-section" => vec![
+            block_step(
+                0,
+                true,
+                "Structural Beam",
+                [x0, 0.0, 0.0],
+                [x0 + l, b, h],
+                "new",
+            ),
+            block_step(
+                0,
+                false,
+                "",
+                [x0 - OVERRUN, t, t],
+                [x0 + l + OVERRUN, b - t, h - t],
+                "cut",
+            ),
+        ],
+        "u-channel" => vec![
+            block_step(
+                0,
+                true,
+                "Structural Beam",
+                [x0, 0.0, 0.0],
+                [x0 + l, b, t],
+                "new",
+            ),
+            block_step(
+                0,
+                false,
+                "",
+                [x0, 0.0, t - 0.1],
+                [x0 + l, t, h],
+                "join",
+            ),
+            block_step(
+                0,
+                false,
+                "",
+                [x0, b - t, t - 0.1],
+                [x0 + l, b, h],
+                "join",
+            ),
+        ],
+        "t-beam" => vec![
+            block_step(
+                0,
+                true,
+                "Structural Beam",
+                [x0, (b - t) * 0.5, 0.0],
+                [x0 + l, (b + t) * 0.5, h - t + 0.1],
+                "new",
+            ),
+            block_step(
+                0,
+                false,
+                "",
+                [x0, 0.0, h - t],
+                [x0 + l, b, h],
+                "join",
+            ),
+        ],
+        _ => vec![
+            // i-beam
+            block_step(
+                0,
+                true,
+                "Structural Beam",
+                [x0, 0.0, 0.0],
+                [x0 + l, b, t],
+                "new",
+            ),
+            block_step(
+                0,
+                false,
+                "",
+                [x0, (b - t) * 0.5, t - 0.1],
+                [x0 + l, (b + t) * 0.5, h - t + 0.1],
+                "join",
+            ),
+            block_step(
+                0,
+                false,
+                "",
+                [x0, 0.0, h - t],
+                [x0 + l, b, h],
+                "join",
+            ),
+        ],
+    }
+}
+
+pub fn bracket_request(params: &Value) -> Result<BracketRequest, PlanError> {
+    let arm_length_mm = number(params, "arm_length_mm", 80.0, (30.0, 250.0))?;
+    let height_mm = number(params, "height_mm", 80.0, (30.0, 250.0))?;
+    let width_mm = number(params, "width_mm", 45.0, (20.0, 150.0))?;
+    let thickness_mm = number(params, "thickness_mm", 6.0, (3.0, 20.0))?;
+    let load_n = number(params, "load_n", 300.0, (10.0, 10_000.0))?;
+    let material = choice(
+        params,
+        "material",
+        "petg",
+        &["pla", "petg", "aluminum-6061", "steel-s235"],
+    )?;
+    let rib_count = integer(params, "rib_count", 2, (1, 3))?;
+    let hole_diameter_mm = number(params, "hole_diameter_mm", 5.5, (0.0, 14.0))?;
+
+    if hole_diameter_mm >= width_mm * 0.45 {
+        return Err(field(
+            "hole_diameter_mm",
+            "mounting hole is too large for the bracket width",
+        ));
+    }
+
+    Ok(BracketRequest {
+        arm_length_mm,
+        height_mm,
+        width_mm,
+        thickness_mm,
+        load_n,
+        material,
+        rib_count,
+        hole_diameter_mm,
+    })
+}
+
+pub fn bracket_steps(r: &BracketRequest, x0: f64) -> Vec<Step> {
+    let t = r.thickness_mm;
+    let mut steps = vec![
+        // Horizontal base arm
+        block_step(
+            0,
+            true,
+            "Ribbed Bracket",
+            [x0, 0.0, 0.0],
+            [x0 + r.arm_length_mm, r.width_mm, t],
+            "new",
+        ),
+        // Vertical wall arm
+        block_step(
+            0,
+            false,
+            "",
+            [x0, 0.0, t - 0.1],
+            [x0 + t, r.width_mm, r.height_mm],
+            "join",
+        ),
+    ];
+
+    let rib_t = (t * 0.85).max(3.0);
+    let rib_len = r.arm_length_mm - t - 4.0;
+    let rib_h = r.height_mm - t - 4.0;
+    for i in 0..r.rib_count {
+        let ry = if r.rib_count == 1 {
+            (r.width_mm - rib_t) * 0.5
+        } else {
+            4.0 + (r.width_mm - 8.0 - rib_t) * (f64::from(i) / f64::from(r.rib_count - 1))
+        };
+        steps.extend([
+            Step {
+                command: SKETCH_CREATE,
+                params: json!({
+                    "plane": {
+                        "origin": [round(x0 + t), round(ry), round(t)],
+                        "x_dir": [1.0, 0.0, 0.0],
+                        "y_dir": [0.0, 0.0, 1.0],
+                    }
+                }),
+                part: NO_BODY,
+                creates: false,
+            },
+            Step {
+                command: "sketch.line",
+                params: json!({
+                    "points": [
+                        [0.0, 0.0],
+                        [round(rib_len), 0.0],
+                        [0.0, round(rib_h)],
+                    ],
+                    "closed": true,
+                }),
+                part: NO_BODY,
+                creates: false,
+            },
+            Step {
+                command: "sketch.finish",
+                params: json!({}),
+                part: NO_BODY,
+                creates: false,
+            },
+            Step {
+                command: "solid.extrude",
+                params: json!({
+                    "sketch": format!("$sketch:{i}"),
+                    "distance": round(rib_t),
+                    "direction": "negative",
+                    "operation": "join",
+                }),
+                part: 0,
+                creates: false,
+            },
+        ]);
+    }
+
+    if r.hole_diameter_mm > 0.0 {
+        let hx = x0 + r.arm_length_mm - (r.arm_length_mm * 0.2).clamp(10.0, 22.0);
+        for hy in [r.width_mm * 0.25, r.width_mm * 0.75] {
+            steps.push(cylinder_step(
+                0,
+                false,
+                "",
+                [hx, hy, -OVERRUN],
+                r.hole_diameter_mm,
+                t + 2.0 * OVERRUN,
+                "cut",
+            ));
+        }
+    }
+
+    steps
+}
+
+pub fn beam_reply(r: &BeamRequest, name: &str, a: &BeamAnalysis) -> Value {
+    json!({
+        "body": name,
+        "profile": r.profile,
+        "material": r.material,
+        "moment_of_inertia_mm4": round(a.inertia_mm4),
+        "section_modulus_mm3": round(a.section_modulus_mm3),
+        "max_moment_nmm": round(a.max_moment_nmm),
+        "max_stress_mpa": round(a.max_stress_mpa),
+        "yield_stress_mpa": round(a.yield_stress_mpa),
+        "safety_factor": round(a.safety_factor),
+        "deflection_mm": round(a.deflection_mm),
+        "mass_g": round(a.mass_g),
+        "passes_yield": a.passes_yield,
+    })
+}
+
+pub fn bracket_reply(r: &BracketRequest, name: &str) -> Value {
+    let mat = material_props(&r.material);
+    let moment = r.load_n * r.arm_length_mm * 0.75;
+    let w_eff = (f64::from(r.rib_count) * r.thickness_mm * r.height_mm * r.height_mm) / 6.0;
+    let stress = moment / w_eff.max(1.0);
+    let sf = mat.yield_mpa / stress.max(1e-9);
+    json!({
+        "body": name,
+        "material": r.material,
+        "estimated_stress_mpa": round(stress),
+        "safety_factor": round(sf),
+        "passes_yield": stress <= mat.yield_mpa,
+    })
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "beam-calc",
+  "name": "Structural Beam & Stability Calc",
+  "kind": "plugin",
+  "version": "0.1.0",
+  "licence": "Apache-2.0",
+  "min_app_version": "0.70.0",
+  "summary": "Analytical beam stress, deflection, safety factor, CG tip-stability, and mass analysis with parametric beam and gusseted bracket tools.",
+  "description": "README.md",
+  "category": "tools",
+  "tags": [
+    "stress",
+    "simulation",
+    "analysis",
+    "beam",
+    "structural",
+    "mechanics",
+    "deflection",
+    "stability"
+  ],
+  "permissions": [],
+  "files": [
+    {
+      "asset": "beam-calc-0.1.0.zip",
+      "role": "package"
+    },
+    {
+      "path": "images/workshop-card.png",
+      "role": "image"
+    },
+    {
+      "path": "images/beam-sizer.png",
+      "role": "image"
+    },
+    {
+      "path": "images/cg-stability.png",
+      "role": "image"
+    },
+    {
+      "path": "images/ribbed-bracket.png",
+      "role": "image"
+    },
+    {
+      "path": "images/wall-mass-check.png",
+      "role": "image"
+    }
+  ]
+}

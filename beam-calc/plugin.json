@@ -1,0 +1,270 @@
+{
+  "id": "beam-calc",
+  "name": "Structural Beam & Stability Calc",
+  "version": "0.1.0",
+  "min_host_version": "0.70.0",
+  "description": "Engineering stress, deflection, safety factor, center-of-mass stability, and mass-estimation analysis with parametric structural beam and ribbed bracket generation.",
+  "capabilities": [
+    "commands@0.2",
+    "forms@0.1",
+    "storage@0.1"
+  ],
+  "runtime": {
+    "module": "beam-calc.wasm",
+    "data_format": 1,
+    "commands": [
+      "solid.box",
+      "solid.cylinder",
+      "sketch.create",
+      "sketch.line",
+      "sketch.finish",
+      "solid.extrude",
+      "inspect.measure",
+      "view.fit",
+      "plugin.preview"
+    ],
+    "ribbon_groups": [
+      {
+        "label": "Analysis",
+        "icon": "icons/beam-sizer.svg",
+        "entries": [
+          "beam-sizer",
+          "cg-stability",
+          "ribbed-bracket",
+          "wall-mass-check",
+          "edit-last"
+        ]
+      }
+    ],
+    "entries": [
+      {
+        "name": "beam-sizer",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Beam Stress & Deflection Sizer",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-icon": "icons/beam-sizer.svg",
+          "properties": {
+            "span_mm": {
+              "type": "number",
+              "title": "Span length",
+              "unit": "mm",
+              "default": 300.0,
+              "minimum": 50.0,
+              "maximum": 2000.0,
+              "x-solidcraft-section": "Load Case"
+            },
+            "load_n": {
+              "type": "number",
+              "title": "Applied load",
+              "unit": "N",
+              "default": 250.0,
+              "minimum": 5.0,
+              "maximum": 50000.0,
+              "x-solidcraft-section": "Load Case"
+            },
+            "support_type": {
+              "type": "string",
+              "title": "Support condition",
+              "enum": ["cantilever", "simply-supported"],
+              "default": "cantilever",
+              "x-solidcraft-section": "Load Case"
+            },
+            "profile": {
+              "type": "string",
+              "title": "Cross-section profile",
+              "enum": ["i-beam", "box-section", "u-channel", "t-beam"],
+              "default": "i-beam",
+              "x-solidcraft-section": "Section"
+            },
+            "material": {
+              "type": "string",
+              "title": "Material",
+              "enum": ["pla", "petg", "aluminum-6061", "steel-s235", "oak"],
+              "default": "aluminum-6061",
+              "x-solidcraft-section": "Section"
+            },
+            "width_mm": {
+              "type": "number",
+              "title": "Section width",
+              "unit": "mm",
+              "default": 30.0,
+              "minimum": 10.0,
+              "maximum": 200.0,
+              "x-solidcraft-section": "Dimensions"
+            },
+            "height_mm": {
+              "type": "number",
+              "title": "Section height",
+              "unit": "mm",
+              "default": 40.0,
+              "minimum": 10.0,
+              "maximum": 300.0,
+              "x-solidcraft-section": "Dimensions"
+            },
+            "wall_mm": {
+              "type": "number",
+              "title": "Flange & web thickness",
+              "unit": "mm",
+              "default": 4.0,
+              "minimum": 1.5,
+              "maximum": 25.0,
+              "x-solidcraft-section": "Dimensions"
+            }
+          }
+        }
+      },
+      {
+        "name": "cg-stability",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Center of Mass & Tip Stability",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-icon": "icons/cg-stability.svg",
+          "properties": {
+            "marker_size_mm": {
+              "type": "number",
+              "title": "CG marker size",
+              "unit": "mm",
+              "default": 10.0,
+              "minimum": 4.0,
+              "maximum": 30.0,
+              "x-solidcraft-section": "Display"
+            },
+            "add_marker": {
+              "type": "boolean",
+              "title": "Create 3D CG crosshair marker",
+              "default": true,
+              "x-solidcraft-section": "Display"
+            }
+          }
+        }
+      },
+      {
+        "name": "ribbed-bracket",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Ribbed Structural Bracket",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-icon": "icons/ribbed-bracket.svg",
+          "properties": {
+            "arm_length_mm": {
+              "type": "number",
+              "title": "Horizontal arm length",
+              "unit": "mm",
+              "default": 80.0,
+              "minimum": 30.0,
+              "maximum": 250.0,
+              "x-solidcraft-section": "Geometry"
+            },
+            "height_mm": {
+              "type": "number",
+              "title": "Vertical leg height",
+              "unit": "mm",
+              "default": 80.0,
+              "minimum": 30.0,
+              "maximum": 250.0,
+              "x-solidcraft-section": "Geometry"
+            },
+            "width_mm": {
+              "type": "number",
+              "title": "Bracket width",
+              "unit": "mm",
+              "default": 45.0,
+              "minimum": 20.0,
+              "maximum": 150.0,
+              "x-solidcraft-section": "Geometry"
+            },
+            "thickness_mm": {
+              "type": "number",
+              "title": "Wall thickness",
+              "unit": "mm",
+              "default": 6.0,
+              "minimum": 3.0,
+              "maximum": 20.0,
+              "x-solidcraft-section": "Geometry"
+            },
+            "load_n": {
+              "type": "number",
+              "title": "Tip load",
+              "unit": "N",
+              "default": 300.0,
+              "minimum": 10.0,
+              "maximum": 10000.0,
+              "x-solidcraft-section": "Load Case"
+            },
+            "material": {
+              "type": "string",
+              "title": "Material",
+              "enum": ["pla", "petg", "aluminum-6061", "steel-s235"],
+              "default": "petg",
+              "x-solidcraft-section": "Load Case"
+            },
+            "rib_count": {
+              "type": "integer",
+              "title": "Gusset ribs",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 3,
+              "x-solidcraft-section": "Reinforcement"
+            },
+            "hole_diameter_mm": {
+              "type": "number",
+              "title": "Mounting hole diameter",
+              "unit": "mm",
+              "default": 5.5,
+              "minimum": 0.0,
+              "maximum": 14.0,
+              "x-solidcraft-section": "Reinforcement"
+            }
+          }
+        }
+      },
+      {
+        "name": "wall-mass-check",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "title": "Mass & Equivalent Wall Check",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-icon": "icons/wall-mass-check.svg",
+          "properties": {
+            "targets": {
+              "type": "array",
+              "title": "Bodies to analyze",
+              "items": {
+                "type": "string"
+              },
+              "x-solidcraft-selection": "body",
+              "x-solidcraft-section": "Selection"
+            },
+            "material": {
+              "type": "string",
+              "title": "Material",
+              "enum": ["pla", "petg", "aluminum-6061", "steel-s235", "oak"],
+              "default": "aluminum-6061",
+              "x-solidcraft-section": "Material"
+            }
+          }
+        }
+      },
+      {
+        "name": "edit-last",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Edit Last Analysis",
+          "x-solidcraft-icon": "icons/edit-last.svg",
+          "properties": {}
+        }
+      }
+    ]
+  }
+}

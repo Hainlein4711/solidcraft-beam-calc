@@ -1,0 +1,18 @@
+{
+  "entry": "wall-mass-check",
+  "design": "sample-structure.sc",
+  "description": "Evaluate mass, equivalent wall thickness, and envelope fill for two selected bodies.",
+  "params": {
+    "targets": [
+      { "type": "body", "name": "Body1" },
+      { "type": "body", "name": "Body2" }
+    ],
+    "material": "aluminum-6061"
+  },
+  "expect": {
+    "model": {
+      "body_count": 2
+    },
+    "tolerance": 0.5
+  }
+}
