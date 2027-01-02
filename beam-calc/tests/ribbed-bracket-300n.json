@@ -14,13 +14,10 @@
   "expect": {
     "model": {
       "body_count": 1,
+      "total": { "volume_mm3": 66283.495724 },
       "bodies": [
-        {
-          "closed": true,
-          "bbox": { "min": [0, 0, 0], "max": [80, 45, 80] }
-        }
+        { "closed": true, "bbox": {"min": [0, 0, 0], "max": [80, 45, 80]} }
       ]
-    },
-    "tolerance": 0.5
+    }
   }
 }
