@@ -282,7 +282,18 @@ mod component {
         let bodies = measure_bodies()?;
         let x = common::origin_x(&bodies);
         let names = run_steps(&mechanics::beam_steps(&r, x), vec!["Structural Beam".into()])?;
-        Ok(mechanics::beam_reply(&r, first(&names), &analysis).to_string())
+        let mut reply = mechanics::beam_reply(&r, first(&names), &analysis);
+        if params.get("stress_diagram").and_then(Value::as_bool) == Some(true) {
+            let diagram = run_steps(&mechanics::diagram_steps(&r, x), vec!["Stress Diagram".into()])?;
+            for look in mechanics::diagram_looks(&r, x, first(&diagram)) {
+                commands::run("appearance.assign", &look.to_string())?;
+            }
+            reply["stress_diagram"] = json!({
+                "body": first(&diagram),
+                "stress_mpa": mechanics::stress_bars(&r).into_iter().map(common::round).collect::<Vec<_>>(),
+            });
+        }
+        Ok(reply.to_string())
     }
 
     fn run_cg_stability(params: &Value) -> Result<String, PluginError> {
@@ -412,6 +423,49 @@ mod tests {
         assert!((a.max_moment_nmm - 75_000.0).abs() < 1e-6);
         assert!(a.safety_factor > 1.0 && a.passes_yield);
         assert!(a.deflection_mm > 0.01 && a.deflection_mm < 2.0);
+    }
+
+    #[test]
+    fn stress_bars_follow_the_bending_moment() {
+        let cantilever = mechanics::beam_request(&json!({})).unwrap();
+        let peak = mechanics::analyze_beam(&cantilever).max_stress_mpa;
+        let bars = mechanics::stress_bars(&cantilever);
+        assert_eq!(bars.len(), 11);
+        // fixed at the left end: the peak is there and the stress falls in a straight line
+        assert!((bars[0] - peak).abs() < 1e-9);
+        assert!((bars[10] - peak / 11.0).abs() < 1e-9);
+
+        let pinned = mechanics::beam_request(&json!({"support_type": "simply-supported"})).unwrap();
+        let peak = mechanics::analyze_beam(&pinned).max_stress_mpa;
+        let bars = mechanics::stress_bars(&pinned);
+        // loaded at midspan: the peak is in the middle, both halves mirror each other
+        assert!((bars[5] - peak).abs() < 1e-9);
+        assert!((bars[0] - peak * 2.0 / 11.0).abs() < 1e-9);
+        for i in 0..5 {
+            assert!((bars[i] - bars[10 - i]).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn stress_colours_warn_before_yield() {
+        assert_eq!(mechanics::stress_color(0.2), mechanics::stress_color(0.5));
+        let steps: Vec<&str> = [0.5, 0.8, 1.0, 1.01].map(mechanics::stress_color).to_vec();
+        for i in 1..steps.len() {
+            assert_ne!(steps[i - 1], steps[i]);
+        }
+    }
+
+    #[test]
+    fn stress_diagram_stands_in_front_of_the_beam_and_paints_every_bar() {
+        let r = mechanics::beam_request(&json!({"load_n": 5000})).unwrap();
+        let steps = mechanics::diagram_steps(&r, 100.0);
+        assert_eq!(steps.len(), 11);
+        assert_eq!(steps[0].params["corner"], serde_json::json!([100.0, -16.0, 0.0]));
+        assert_eq!(steps[0].params["height"], r.height_mm);
+        let paint = mechanics::diagram_looks(&r, 100.0, "Stress Diagram");
+        let faces: usize = paint.iter().map(|p| p["faces"].as_array().unwrap().len()).sum();
+        assert_eq!(faces, 11);
+        assert!(paint.len() > 1);
     }
 
     #[test]

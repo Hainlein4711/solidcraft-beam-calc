@@ -14,12 +14,27 @@ Analytical structural calculation and stability plugin for [SolidCraft](https://
 
 ## Tools
 
-- **Beam Stress & Deflection Sizer** (`beam-sizer`) — Computes second moment of area, section modulus, peak bending stress, tip/midspan deflection, yield safety factor, and mass for `i-beam`, `box-section`, `u-channel`, and `t-beam` profiles under `cantilever` or `simply-supported` loading, and creates the 3D beam solid.
+- **Beam Stress & Deflection Sizer** (`beam-sizer`) — Computes second moment of area, section modulus, peak bending stress, tip/midspan deflection, yield safety factor, and mass for `i-beam`, `box-section`, `u-channel`, and `t-beam` profiles under `cantilever` or `simply-supported` loading, and creates the 3D beam solid. An optional stress diagram shows where the beam is loaded most.
 - **Center of Mass & Tip Stability** (`cg-stability`) — Computes volume-weighted 3D center of mass across all bodies in the active design, footprint edge margins, and critical tip-over angle, optionally placing a 3D CG crosshair marker.
 - **Ribbed Structural Bracket** (`ribbed-bracket`) — Generates an L-bracket with 1–3 triangular gusset ribs and mounting holes sized for a given tip load and material (`pla`, `petg`, `aluminum-6061`, `steel-s235`).
 - **Mass & Equivalent Wall Check** (`wall-mass-check`) — Evaluates volume, surface area, mass, equivalent wall thickness (`2 * V / A`), and bounding-box fill ratio for selected bodies.
 - **Edit Last Analysis** (`edit-last`) — Reopens the previous calculation dialog with its saved parameters.
 
+
+## Stress diagram
+
+**Add a stress diagram** in **Beam Stress & Deflection Sizer** places a second body, *Stress Diagram*, in front of the beam. Its 11 bars show the highest bending stress in each part of the span. The highest bar is as high as the beam.
+
+| Colour | Share of the yield strength |
+| --- | --- |
+| Green | up to 50 % |
+| Yellow | up to 80 % |
+| Orange | up to 100 % |
+| Red | above 100 % |
+
+- A cantilever is fixed at its left end (lowest X) and loaded at the other end. A simply supported beam is loaded at midspan.
+- The values come from the same beam formula as the dialog. This is not a finite element analysis: self-weight, shear, holes and notches are not included.
+- The diagram is a normal body. Delete it before you check the center of mass or export the design. It does not follow later changes.
 
 ## Works well with
 

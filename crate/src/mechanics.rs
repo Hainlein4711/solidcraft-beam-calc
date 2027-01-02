@@ -203,6 +203,88 @@ pub fn analyze_beam(r: &BeamRequest) -> BeamAnalysis {
     }
 }
 
+/// Bars of the stress diagram. An odd number puts one on midspan.
+const BARS: usize = 11;
+/// Clear distance between the beam and its diagram.
+const DIAGRAM_GAP: f64 = 10.0;
+const DIAGRAM_DEPTH: f64 = 6.0;
+
+/// The highest bending stress in each of `BARS` equal lengths of the beam, from its left end.
+/// A cantilever is fixed there and loaded at the other end, a supported beam at midspan.
+pub fn stress_bars(r: &BeamRequest) -> Vec<f64> {
+    let peak = analyze_beam(r).max_stress_mpa;
+    let n = BARS as f64;
+    (0..BARS)
+        .map(|i| {
+            let (from, to) = (i as f64 / n, (i + 1) as f64 / n);
+            let share = if r.support_type != "simply-supported" {
+                1.0 - from
+            } else if to <= 0.5 {
+                2.0 * to
+            } else if from >= 0.5 {
+                2.0 * (1.0 - from)
+            } else {
+                1.0
+            };
+            peak * share
+        })
+        .collect()
+}
+
+/// Colour of a stress given as its share of the yield strength.
+pub fn stress_color(share: f64) -> &'static str {
+    if share <= 0.5 {
+        "#2e9e4f"
+    } else if share <= 0.8 {
+        "#e3c11f"
+    } else if share <= 1.0 {
+        "#e8791c"
+    } else {
+        "#c62828"
+    }
+}
+
+/// Each bar's box. The highest one is as high as the beam.
+fn bar_boxes(r: &BeamRequest, x0: f64) -> Vec<([f64; 3], [f64; 3])> {
+    let bars = stress_bars(r);
+    let peak = bars.iter().copied().fold(1e-9, f64::max);
+    let step = r.span_mm / BARS as f64;
+    let y = -DIAGRAM_GAP - DIAGRAM_DEPTH;
+    bars.iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let x = x0 + step * i as f64;
+            ([x, y, 0.0], [x + step, y + DIAGRAM_DEPTH, r.height_mm * s / peak])
+        })
+        .collect()
+}
+
+pub fn diagram_steps(r: &BeamRequest, x0: f64) -> Vec<Step> {
+    bar_boxes(r, x0)
+        .into_iter()
+        .enumerate()
+        .map(|(i, (min, max))| block_step(0, i == 0, "Stress Diagram", min, max, "join"))
+        .collect()
+}
+
+/// One `appearance.assign` per colour, on the top of its bars.
+pub fn diagram_looks(r: &BeamRequest, x0: f64, body: &str) -> Vec<Value> {
+    let yield_mpa = material_props(&r.material).yield_mpa;
+    let mut looks: Vec<(&str, Vec<Value>)> = Vec::new();
+    for (stress, (min, max)) in stress_bars(r).iter().zip(bar_boxes(r, x0)) {
+        let color = stress_color(stress / yield_mpa);
+        let top = json!([round((min[0] + max[0]) / 2.0), round((min[1] + max[1]) / 2.0), round(max[2])]);
+        match looks.iter_mut().find(|l| l.0 == color) {
+            Some(l) => l.1.push(top),
+            None => looks.push((color, vec![top])),
+        }
+    }
+    looks
+        .into_iter()
+        .map(|(color, faces)| json!({"body": body, "faces": faces, "color": color}))
+        .collect()
+}
+
 pub fn beam_steps(r: &BeamRequest, x0: f64) -> Vec<Step> {
     let b = r.width_mm;
     let h = r.height_mm;

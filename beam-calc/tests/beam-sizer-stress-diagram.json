@@ -1,0 +1,53 @@
+{
+  "entry": "beam-sizer",
+  "description": "Generate an overloaded cantilever I-beam with its stress diagram.",
+  "params": {
+    "span_mm": 300,
+    "load_n": 2500,
+    "support_type": "cantilever",
+    "profile": "i-beam",
+    "material": "aluminum-6061",
+    "width_mm": 30,
+    "height_mm": 40,
+    "wall_mm": 4,
+    "stress_diagram": true
+  },
+  "expect": {
+    "model": {
+      "body_count": 2,
+      "bodies": [
+        {
+          "closed": true,
+          "bbox": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              300,
+              30,
+              40
+            ]
+          }
+        },
+        {
+          "closed": true,
+          "bbox": {
+            "min": [
+              0,
+              -16,
+              0
+            ],
+            "max": [
+              300,
+              -10,
+              40
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 0.5
+  }
+}

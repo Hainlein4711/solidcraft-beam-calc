@@ -1,7 +1,7 @@
 {
   "id": "beam-calc",
   "name": "Structural Beam & Stability Calc",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "min_host_version": "0.79.0",
   "description": "Engineering stress, deflection, safety factor, center-of-mass stability, and mass-estimation analysis with live dialog feedback, docked inspector panel, and parametric structural beam and ribbed bracket generation.",
   "capabilities": [
@@ -26,6 +26,7 @@
       "sketch.line",
       "sketch.finish",
       "solid.extrude",
+      "appearance.assign",
       "inspect.measure",
       "inspect.distance_to_body",
       "view.fit",
@@ -245,7 +246,7 @@
               "oneOf": [
                 {
                   "const": "pla",
-                  "title": "PLA (2.6 GPa)",
+                  "title": "PLA (3.2 GPa)",
                   "x-solidcraft-swatch": "swatches/pla.png"
                 },
                 {
@@ -255,7 +256,7 @@
                 },
                 {
                   "const": "aluminum-6061",
-                  "title": "Aluminum 6061 (68.9 GPa)",
+                  "title": "Aluminum 6061 (69 GPa)",
                   "x-solidcraft-swatch": "swatches/aluminum-6061.png"
                 },
                 {
@@ -265,7 +266,7 @@
                 },
                 {
                   "const": "oak",
-                  "title": "Oak Hardwood (12 GPa)",
+                  "title": "Oak Hardwood (11 GPa)",
                   "x-solidcraft-swatch": "swatches/oak.png"
                 }
               ]
@@ -296,6 +297,13 @@
               "minimum": 1.5,
               "maximum": 25.0,
               "x-solidcraft-section": "Dimensions"
+            },
+            "stress_diagram": {
+              "type": "boolean",
+              "title": "Add a stress diagram",
+              "description": "Adds a separate body in front of the beam whose coloured bars show the bending stress along the span.",
+              "default": false,
+              "x-solidcraft-section": "Stress Diagram"
             }
           },
           "x-solidcraft-submit-label": "Create Beam Stress & Deflection Sizer"
@@ -396,7 +404,7 @@
               "oneOf": [
                 {
                   "const": "pla",
-                  "title": "PLA (2.6 GPa)",
+                  "title": "PLA (3.2 GPa)",
                   "x-solidcraft-swatch": "swatches/pla.png"
                 },
                 {
@@ -406,7 +414,7 @@
                 },
                 {
                   "const": "aluminum-6061",
-                  "title": "Aluminum 6061 (68.9 GPa)",
+                  "title": "Aluminum 6061 (69 GPa)",
                   "x-solidcraft-swatch": "swatches/aluminum-6061.png"
                 },
                 {
@@ -450,10 +458,12 @@
             "targets": {
               "type": "array",
               "title": "Bodies to analyze",
-              "items": {
-                "type": "string"
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "body"
+                ]
               },
-              "x-solidcraft-selection": "body",
               "x-solidcraft-section": "Selection",
               "x-solidcraft-help": "https://github.com/Hainlein4711/solidcraft-beam-calc#readme"
             },
@@ -465,7 +475,7 @@
               "oneOf": [
                 {
                   "const": "pla",
-                  "title": "PLA (2.6 GPa)",
+                  "title": "PLA (3.2 GPa)",
                   "x-solidcraft-swatch": "swatches/pla.png"
                 },
                 {
@@ -475,7 +485,7 @@
                 },
                 {
                   "const": "aluminum-6061",
-                  "title": "Aluminum 6061 (68.9 GPa)",
+                  "title": "Aluminum 6061 (69 GPa)",
                   "x-solidcraft-swatch": "swatches/aluminum-6061.png"
                 },
                 {
@@ -485,7 +495,7 @@
                 },
                 {
                   "const": "oak",
-                  "title": "Oak Hardwood (12 GPa)",
+                  "title": "Oak Hardwood (11 GPa)",
                   "x-solidcraft-swatch": "swatches/oak.png"
                 }
               ]
