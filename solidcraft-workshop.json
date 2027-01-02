@@ -3,7 +3,7 @@
   "id": "beam-calc",
   "name": "Structural Beam & Stability Calc",
   "kind": "plugin",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "licence": "Apache-2.0",
   "min_app_version": "0.80.0",
   "summary": "Analytical beam stress, deflection, safety factor, CG tip-stability, and mass analysis with live dialog feedback and docked inspector panel.",
@@ -22,7 +22,7 @@
   "permissions": [],
   "files": [
     {
-      "asset": "beam-calc-0.4.0.zip",
+      "asset": "beam-calc-0.4.1.zip",
       "role": "package"
     },
     {

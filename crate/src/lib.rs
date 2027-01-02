@@ -567,6 +567,13 @@ mod tests {
     }
 
     #[test]
+    fn ribbed_bracket_refuses_holes_that_the_ribs_would_cover() {
+        let err = mechanics::bracket_request(&json!({"width_mm": 20, "rib_count": 2})).unwrap_err();
+        assert!(format!("{err:?}").contains("hole_diameter_mm"));
+        mechanics::bracket_request(&json!({"width_mm": 20, "rib_count": 2, "hole_diameter_mm": 0})).unwrap();
+    }
+
+    #[test]
     fn wall_mass_check_computes_density_and_wall_ratio() {
         let bodies = vec![MeasuredBody {
             name: "Plate".into(),

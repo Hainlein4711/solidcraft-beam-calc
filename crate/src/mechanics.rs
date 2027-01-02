@@ -406,7 +406,7 @@ pub fn bracket_request(params: &Value) -> Result<BracketRequest, PlanError> {
         ));
     }
 
-    Ok(BracketRequest {
+    let r = BracketRequest {
         arm_length_mm,
         height_mm,
         width_mm,
@@ -415,7 +415,49 @@ pub fn bracket_request(params: &Value) -> Result<BracketRequest, PlanError> {
         material,
         rib_count,
         hole_diameter_mm,
-    })
+    };
+    if hole_diameter_mm > 0.0 && bracket_holes(&r).is_none() {
+        return Err(field(
+            "hole_diameter_mm",
+            "no room for two screws beside the ribs; use fewer ribs, a wider bracket or smaller holes",
+        ));
+    }
+    Ok(r)
+}
+
+/// Each rib's thickness and the y it starts at.
+fn bracket_ribs(r: &BracketRequest) -> (f64, Vec<f64>) {
+    let rib_t = (r.thickness_mm * 0.85).max(3.0);
+    let starts = (0..r.rib_count)
+        .map(|i| {
+            if r.rib_count == 1 {
+                (r.width_mm - rib_t) * 0.5
+            } else {
+                4.0 + (r.width_mm - 8.0 - rib_t) * (f64::from(i) / f64::from(r.rib_count - 1))
+            }
+        })
+        .collect();
+    (rib_t, starts)
+}
+
+/// The y of both mounting holes: at a quarter of the width from each side, moved off the ribs so
+/// that a screw head of twice the hole fits, or as much of one as there is room for.
+fn bracket_holes(r: &BracketRequest) -> Option<[f64; 2]> {
+    let d = r.hole_diameter_mm;
+    let (rib_t, ribs) = bracket_ribs(r);
+    // The free strip for the first hole; the second mirrors it.
+    let (from, to) = match ribs.as_slice() {
+        [only] => (0.0, *only),
+        [first, _] => (first + rib_t, r.width_mm * 0.5),
+        [first, middle, ..] => (first + rib_t, *middle),
+        [] => (0.0, r.width_mm * 0.5),
+    };
+    let side = d.min((to - from) * 0.5);
+    if side < d * 0.5 + 0.5 {
+        return None;
+    }
+    let y = (r.width_mm * 0.25).clamp(from + side, to - side);
+    Some([y, r.width_mm - y])
 }
 
 pub fn bracket_steps(r: &BracketRequest, x0: f64) -> Vec<Step> {
@@ -441,15 +483,10 @@ pub fn bracket_steps(r: &BracketRequest, x0: f64) -> Vec<Step> {
         ),
     ];
 
-    let rib_t = (t * 0.85).max(3.0);
+    let (rib_t, ribs) = bracket_ribs(r);
     let rib_len = r.arm_length_mm - t - 4.0;
     let rib_h = r.height_mm - t - 4.0;
-    for i in 0..r.rib_count {
-        let ry = if r.rib_count == 1 {
-            (r.width_mm - rib_t) * 0.5
-        } else {
-            4.0 + (r.width_mm - 8.0 - rib_t) * (f64::from(i) / f64::from(r.rib_count - 1))
-        };
+    for (i, ry) in ribs.into_iter().enumerate() {
         steps.extend([
             Step {
                 command: SKETCH_CREATE,
@@ -496,9 +533,11 @@ pub fn bracket_steps(r: &BracketRequest, x0: f64) -> Vec<Step> {
         ]);
     }
 
-    if r.hole_diameter_mm > 0.0 {
+    if r.hole_diameter_mm > 0.0
+        && let Some(holes) = bracket_holes(r)
+    {
         let hx = x0 + r.arm_length_mm - (r.arm_length_mm * 0.2).clamp(10.0, 22.0);
-        for hy in [r.width_mm * 0.25, r.width_mm * 0.75] {
+        for hy in holes {
             steps.push(cylinder_step(
                 0,
                 false,

@@ -1,7 +1,7 @@
 {
   "id": "beam-calc",
   "name": "Structural Beam & Stability Calc",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "min_host_version": "0.80.0",
   "description": "Engineering stress, deflection, safety factor, center-of-mass stability, and mass-estimation analysis with live dialog feedback, docked inspector panel, and parametric structural beam and ribbed bracket generation.",
   "capabilities": [
